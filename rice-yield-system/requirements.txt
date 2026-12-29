@@ -1,6 +1,2 @@
-
 catboost
 pandas
-flask
-flask-cors
-gunicorn
