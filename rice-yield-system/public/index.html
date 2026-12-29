@@ -1,0 +1,253 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rice Yield Prediction</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f3f6f2;
+    color: #24382e;
+}
+
+header {
+    background: #194c39;
+    color: white;
+    padding: 30px 8%;
+}
+
+header h1 { margin: 0 0 8px; }
+header p { color: #d6e8dc; margin: 0; }
+
+.container {
+    max-width: 950px;
+    margin: 35px auto;
+    padding: 0 20px;
+}
+
+.panel {
+    background: white;
+    padding: 28px;
+    border-radius: 14px;
+    box-shadow: 0 4px 18px #0000000b;
+}
+
+h2 { margin-top: 0; }
+
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+input, select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #d7dfd8;
+    border-radius: 8px;
+    font-size: 15px;
+    background: white;
+}
+
+.field { margin-bottom: 18px; }
+
+button {
+    width: 100%;
+    padding: 15px;
+    background: #24764e;
+    border: none;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    border-radius: 9px;
+    cursor: pointer;
+}
+
+button:hover { background: #195d3b; }
+button:disabled { opacity: .6; cursor: wait; }
+
+#result {
+    display: none;
+    margin-top: 24px;
+    padding: 22px;
+    border-radius: 10px;
+    background: #e9f5ed;
+    text-align: center;
+}
+
+#prediction {
+    font-size: 34px;
+    font-weight: bold;
+    color: #24764e;
+    margin: 10px;
+}
+
+#error {
+    color: #b42318;
+    margin-top: 15px;
+}
+
+@media(max-width:600px) {
+    .grid { grid-template-columns: 1fr; gap: 0; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>🌾 Rice Yield Prediction</h1>
+    <p>Sistem Prediksi Produktivitas Padi Berbasis Machine Learning</p>
+</header>
+
+<div class="container">
+<div class="panel">
+
+<h2>Input Data Pertanian</h2>
+<p>Masukkan karakteristik kondisi pertanian untuk memperoleh estimasi produktivitas padi.</p>
+
+<form id="predictionForm">
+
+<div class="grid">
+
+<div class="field">
+<label>Jenis Tanah</label>
+<select id="Soil_Type" required>
+<option value="">Pilih jenis tanah</option>
+<option>Chalky</option>
+<option>Clay</option>
+<option>Loam</option>
+<option>Peaty</option>
+<option>Sandy</option>
+<option>Silt</option>
+</select>
+</div>
+
+<div class="field">
+<label>Kondisi Cuaca</label>
+<select id="Weather_Condition" required>
+<option value="">Pilih kondisi cuaca</option>
+<option>Cloudy</option>
+<option>Rainy</option>
+<option>Sunny</option>
+</select>
+</div>
+
+<div class="field">
+<label>Curah Hujan (mm)</label>
+<input id="Rainfall_mm" type="number" step="any" min="0" required>
+</div>
+
+<div class="field">
+<label>Suhu (°C)</label>
+<input id="Temperature_Celsius" type="number" step="any" required>
+</div>
+
+<div class="field">
+<label>Penggunaan Pupuk</label>
+<select id="Fertilizer_Used" required>
+<option value="">Pilih</option>
+<option value="True">Ya</option>
+<option value="False">Tidak</option>
+</select>
+</div>
+
+<div class="field">
+<label>Penggunaan Irigasi</label>
+<select id="Irrigation_Used" required>
+<option value="">Pilih</option>
+<option value="True">Ya</option>
+<option value="False">Tidak</option>
+</select>
+</div>
+
+<div class="field">
+<label>Hari Menuju Panen</label>
+<input id="Days_to_Harvest" type="number" min="90" step="1" required>
+</div>
+
+</div>
+
+<button id="submitBtn" type="submit">
+Prediksi Produktivitas
+</button>
+
+</form>
+
+<div id="error"></div>
+
+<div id="result">
+<p>Hasil Prediksi Produktivitas</p>
+<div id="prediction">0.00 ton/ha</div>
+<p>Estimasi produktivitas berdasarkan model CatBoost Tuned.</p>
+</div>
+
+</div>
+</div>
+
+<script>
+const form = document.getElementById("predictionForm");
+
+form.addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const btn = document.getElementById("submitBtn");
+    const result = document.getElementById("result");
+    const error = document.getElementById("error");
+
+    result.style.display = "none";
+    error.textContent = "";
+    btn.disabled = true;
+    btn.textContent = "Memproses prediksi...";
+
+    const data = {
+        Soil_Type: document.getElementById("Soil_Type").value,
+        Rainfall_mm: document.getElementById("Rainfall_mm").value,
+        Temperature_Celsius: document.getElementById("Temperature_Celsius").value,
+        Fertilizer_Used: document.getElementById("Fertilizer_Used").value,
+        Irrigation_Used: document.getElementById("Irrigation_Used").value,
+        Weather_Condition: document.getElementById("Weather_Condition").value,
+        Days_to_Harvest: document.getElementById("Days_to_Harvest").value
+    };
+
+    try {
+        const response = await fetch("/api/predict", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(data)
+        });
+
+        const output = await response.json();
+
+        if (!response.ok || !output.success) {
+            throw new Error(output.error || "Prediksi gagal.");
+        }
+
+        document.getElementById("prediction").textContent =
+            output.prediction.toFixed(4) + " ton/ha";
+
+        result.style.display = "block";
+
+    } catch (err) {
+        error.textContent = "Terjadi kesalahan: " + err.message;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Prediksi Produktivitas";
+    }
+});
+</script>
+
+</body>
+</html>
